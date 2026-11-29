@@ -27,3 +27,6 @@ Thumbs.db
 # deploy
 deploy/.env.deploy
 frontend/out/
+.neon
+node_modules/
+node_modules/

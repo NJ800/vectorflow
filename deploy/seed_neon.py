@@ -10,7 +10,8 @@ Usage (from the repository root):
     python deploy/seed_neon.py --replace    # drops and recreates the copied objects
 
 The target comes from TARGET_DATABASE_URL (environment or the gitignored
-deploy/.env.deploy). It is handed to the container through the environment,
+deploy/.env.deploy), else DATABASE_URL_UNPOOLED from the repo-root .env.local
+written by `neon deploy`. It is handed to the container through the environment,
 never on a command line, and never printed.
 """
 
@@ -26,22 +27,34 @@ from urllib.parse import urlsplit
 CONTAINER = "vectorflow_postgres"
 SOURCE_ARGS = ["-U", "vectorflow", "-d", "vectorflow"]
 ENV_FILE = Path(__file__).with_name(".env.deploy")
+NEON_ENV_FILE = Path(__file__).resolve().parent.parent / ".env.local"
 
 # Neon's role does not own the vector extension; pg_dump's comment on it
 # would fail the restore under ON_ERROR_STOP.
 DROP_LINES = ("COMMENT ON EXTENSION",)
 
 
-def load_target() -> str:
-    if ENV_FILE.exists():
-        for line in ENV_FILE.read_text().splitlines():
+def read_env_file(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if path.exists():
+        for line in path.read_text().splitlines():
             line = line.strip()
             if line and not line.startswith("#") and "=" in line:
                 key, _, value = line.partition("=")
-                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-    url = os.environ.get("TARGET_DATABASE_URL")
+                values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def load_target() -> str:
+    # Explicit TARGET_DATABASE_URL wins (environment, then deploy/.env.deploy).
+    # Otherwise use the direct (non-pooled) Neon string that `neon deploy`
+    # pulled into the repo-root .env.local: pg_dump/psql restores should not
+    # go through PgBouncer.
+    url = os.environ.get("TARGET_DATABASE_URL") or read_env_file(ENV_FILE).get("TARGET_DATABASE_URL")
     if not url:
-        sys.exit(f"TARGET_DATABASE_URL is not set (environment or {ENV_FILE}).")
+        url = read_env_file(NEON_ENV_FILE).get("DATABASE_URL_UNPOOLED")
+    if not url:
+        sys.exit(f"No target: set TARGET_DATABASE_URL ({ENV_FILE}) or run `neon deploy` to fill {NEON_ENV_FILE}.")
     return url
 
 
@@ -85,7 +98,11 @@ def main() -> None:
     pipeline = (
         f"pg_dump -U vectorflow -d vectorflow {dump_flags} "
         f"| grep -v -E '^({drop})' "
-        f'| psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1'
+        # One transaction: the live site cannot see (or write into) a
+        # half-restored database -- a sign-up during an earlier non-atomic
+        # restore took account_id=1 before the sequence was set and broke
+        # the primary key build -- and a failure rolls back to the old state.
+        f'| psql "$TARGET_DATABASE_URL" -X -q -v ON_ERROR_STOP=1 --single-transaction'
     )
     print(f"copying {len(tables)} tables ...")
     res = subprocess.run(["docker", "exec", "-e", "TARGET_DATABASE_URL", CONTAINER, "bash", "-o", "pipefail", "-c", pipeline],

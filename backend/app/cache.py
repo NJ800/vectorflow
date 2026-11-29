@@ -19,14 +19,16 @@ def get_redis():
 def cache_key(user_id, top_k):
     return f"rec:{user_id}:{top_k}"
 
-# The cache is an optimisation, not a dependency: if Redis is unreachable
-# (or a free-tier quota is exhausted) recommendations are computed live
-# instead of the endpoint failing.
+# The cache is an optimisation, not a dependency: if Redis is unreachable,
+# a free-tier quota is exhausted, or REDIS_URL is malformed (e.g. Upstash's
+# https:// REST URL instead of its rediss:// URL, which raises ValueError),
+# recommendations are computed live instead of the endpoint failing.
+CACHE_ERRORS = (redis.RedisError, ValueError, OSError)
 
 def get_cached_recommendations(user_id, top_k):
     try:
         raw = get_redis().get(cache_key(user_id, top_k))
-    except redis.RedisError as e:
+    except CACHE_ERRORS as e:
         print(f"[cache] read skipped: {e}", flush=True)
         return None
     return json.loads(raw) if raw else None
@@ -34,7 +36,7 @@ def get_cached_recommendations(user_id, top_k):
 def set_cached_recommendations(user_id, top_k, results, ttl_seconds=300):
     try:
         get_redis().set(cache_key(user_id, top_k), json.dumps(results), ex=ttl_seconds)
-    except redis.RedisError as e:
+    except CACHE_ERRORS as e:
         print(f"[cache] write skipped: {e}", flush=True)
 
 def invalidate_user_cache(user_id):
@@ -46,5 +48,5 @@ def invalidate_user_cache(user_id):
         r = get_redis()
         for key in r.scan_iter(match=f"rec:{user_id}:*"):
             r.delete(key)
-    except redis.RedisError as e:
+    except CACHE_ERRORS as e:
         print(f"[cache] invalidate skipped: {e}", flush=True)

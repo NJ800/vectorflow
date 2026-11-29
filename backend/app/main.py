@@ -1,3 +1,4 @@
+import os
 import sys
 import time
 import uuid
@@ -19,6 +20,11 @@ sys.path.append(str(Path(__file__).parent.parent / "scripts"))
 sys.path.append(str(Path(__file__).parent))
 from db import get_engine
 from kafka_utils import get_producer, TOPIC as KAFKA_TOPIC
+from consume_events import process_event
+
+# false on the hosted demo (no broker): /interactions/simulate then runs the
+# consumer's process_event() inline instead of publishing.
+KAFKA_ENABLED = os.getenv("KAFKA_ENABLED", "true").lower() != "false"
 from recommend import recommend
 from cache import get_cached_recommendations, set_cached_recommendations
 
@@ -342,6 +348,14 @@ def simulate_interaction(req: SimulateInteractionRequest, account: CurrentAccoun
         "session_id": str(uuid.uuid4()),
         "event_ts": datetime.utcnow().isoformat(),
     }
+
+    if not KAFKA_ENABLED:
+        # Hosted free-tier deploy has no Kafka broker. Run the exact same
+        # handler the consumer runs, synchronously, so the interaction is
+        # recorded and the profile embedding updated before we answer --
+        # and say so in the status instead of pretending it was published.
+        process_event(engine, event)
+        return {"status": "processed_inline", "event": event}
 
     try:
         producer = get_cached_producer()

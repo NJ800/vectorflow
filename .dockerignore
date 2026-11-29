@@ -1,0 +1,17 @@
+**/node_modules
+**/.next
+frontend/out
+frontend/tsconfig.tsbuildinfo
+backend/venv
+backend/data
+backend/python
+**/__pycache__
+**/*.pyc
+**/.env
+**/.env.*
+!**/.env.example
+deploy/.env.deploy
+hf-deploy
+*.sql
+*.sql.gz
+.git

@@ -23,3 +23,7 @@ hf-deploy/vectorflow_dump.sql.gz
 # os
 .DS_Store
 Thumbs.db
+
+# deploy
+deploy/.env.deploy
+frontend/out/

@@ -1,0 +1,29 @@
+# Render Blueprint: hosted demo on the free plan (see deploy/README.md).
+# PostgreSQL+pgvector (Neon) and Redis (Upstash) are external free services;
+# their URLs and the Gemini key are entered in the Render dashboard
+# (sync: false), never in git.
+services:
+  - type: web
+    name: vectorflow
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: false
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: KAFKA_ENABLED
+        value: "false"
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"

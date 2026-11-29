@@ -27,8 +27,13 @@ export function ActionGroup({ jobId }: { jobId: number }) {
     setPending(eventType);
     setStatus({ kind: "queued", text: "EVENT QUEUED" });
     try {
-      await simulateInteraction(token, jobId, eventType);
-      setStatus({ kind: "published", text: "KAFKA EVENT PUBLISHED" });
+      const res = await simulateInteraction(token, jobId, eventType);
+      // The hosted demo has no Kafka broker; the API processes the event
+      // inline and reports "processed_inline" rather than "published".
+      setStatus({
+        kind: "published",
+        text: res.status === "processed_inline" ? "EVENT PROCESSED (NO KAFKA IN DEMO)" : "KAFKA EVENT PUBLISHED",
+      });
     } catch (err) {
       setStatus({ kind: "error", text: err instanceof ApiError ? err.message.toUpperCase() : "PUBLISH FAILED" });
     } finally {

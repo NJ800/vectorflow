@@ -22,13 +22,14 @@ from db import get_engine
 from kafka_utils import get_producer, TOPIC as KAFKA_TOPIC
 from consume_events import process_event
 
-# false on the hosted demo (no broker): /interactions/simulate then runs the
-# consumer's process_event() inline instead of publishing.
-KAFKA_ENABLED = os.getenv("KAFKA_ENABLED", "true").lower() != "false"
 from recommend import recommend
 from cache import get_cached_recommendations, set_cached_recommendations
 
 from auth import CurrentAccount, get_current_account, require_roles, router as auth_router
+
+# false on the hosted demo (no broker): /interactions/simulate then runs the
+# consumer's process_event() inline instead of publishing.
+KAFKA_ENABLED = os.getenv("KAFKA_ENABLED", "true").lower() != "false"
 
 app = FastAPI(title="VectorFlow Recommendation API")
 
@@ -293,7 +294,7 @@ def delete_job(job_id: int, account: CurrentAccount = Depends(require_roles("rec
                     "Cannot delete this job: it already has recorded interactions "
                     "or a computed embedding referencing it."
                 ),
-            )
+            ) from None
     return None
 
 
@@ -362,7 +363,7 @@ def simulate_interaction(req: SimulateInteractionRequest, account: CurrentAccoun
         producer.send(KAFKA_TOPIC, value=event)
         producer.flush(timeout=5)
     except KafkaError as e:
-        raise HTTPException(status_code=503, detail=f"Could not publish to Kafka: {e}")
+        raise HTTPException(status_code=503, detail=f"Could not publish to Kafka: {e}") from e
 
     return {"status": "published", "event": event}
 

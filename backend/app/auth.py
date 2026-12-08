@@ -70,9 +70,9 @@ def _decode_token(token: str) -> dict:
     try:
         return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=401, detail="Session expired, log in again")
+        raise HTTPException(status_code=401, detail="Session expired, log in again") from None
     except jwt.InvalidTokenError:
-        raise HTTPException(status_code=401, detail="Invalid session token")
+        raise HTTPException(status_code=401, detail="Invalid session token") from None
 
 
 # ---------- request/response models ----------
@@ -198,7 +198,7 @@ def register(req: RegisterRequest):
             # Race with another registration for the same linked_user_id
             # (the partial unique index catches this even though we already
             # checked -- TOCTOU between the SELECT above and this INSERT).
-            raise HTTPException(status_code=409, detail="That user_id is already linked to another account")
+            raise HTTPException(status_code=409, detail="That user_id is already linked to another account") from None
 
     account_id = row.account_id
     token = create_token(account_id, req.role, req.linked_user_id)
@@ -261,7 +261,7 @@ def signup(req: SignupRequest):
                     {"email": req.email, "password_hash": password_hash},
                 ).fetchone()
             except IntegrityError:
-                raise HTTPException(status_code=409, detail="An account with this email already exists")
+                raise HTTPException(status_code=409, detail="An account with this email already exists") from None
         token = create_token(row.account_id, "recruiter", None)
         return SessionResponse(access_token=token, role="recruiter", account_id=row.account_id, linked_user_id=None)
 
@@ -305,7 +305,7 @@ def signup(req: SignupRequest):
                 {"email": req.email, "password_hash": password_hash, "linked_user_id": new_user_id},
             ).fetchone()
         except IntegrityError:
-            raise HTTPException(status_code=409, detail="An account with this email already exists")
+            raise HTTPException(status_code=409, detail="An account with this email already exists") from None
 
     token = create_token(row.account_id, "job_seeker", new_user_id)
     return SessionResponse(access_token=token, role="job_seeker", account_id=row.account_id, linked_user_id=new_user_id)

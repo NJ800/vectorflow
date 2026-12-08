@@ -53,8 +53,9 @@ ENV POSTGRES_PORT=5432
 ENV POSTGRES_DB=vectorflow
 ENV POSTGRES_USER=vectorflow
 ENV POSTGRES_PASSWORD=vectorflow_dev_pw
-ENV JWT_SECRET=f0879c01de8c112ab78da0204f316e75a68641096ed71e9afb9c7bc11ea8ca95
-
+# JWT_SECRET and GEMINI_API_KEY are not baked into the image: add them as
+# Space secrets (Settings -> Variables and secrets), which the container
+# receives as environment variables at runtime.
 
 EXPOSE 7860
 

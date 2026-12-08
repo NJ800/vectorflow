@@ -80,7 +80,8 @@ def _decode_token(token: str) -> dict:
 class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8)
-    role: Role
+    # Public endpoint: never allow self-registration as admin (admins are seeded).
+    role: Literal["job_seeker", "recruiter"]
     linked_user_id: Optional[int] = None
 
 
